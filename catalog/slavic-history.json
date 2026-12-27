@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "subject": "Ancient Rus, pre-Christian Slavic culture, folklore, historiography",
+  "reference": {
+    "author": "Дмитрий В. Белоусов",
+    "site": "https://rus-imperia.ru/",
+    "bibliography": "https://rus-imperia.ru/Plemena_Evrazii.htm",
+    "reported_bibliography_entries": 467,
+    "reported_updated": "2023",
+    "classification": "modern author interpretation; claims require independent evidence",
+    "usage": "link-index only; no mirroring of author books/articles",
+    "related": [
+      "https://rus-imperia.ru/Azy_mira_predkov.htm",
+      "https://rus-imperia.ru/Lomonosov_contents.htm"
+    ]
+  },
+  "sources": [
+    {
+      "title": "Древняя российская история (Ломоносов)",
+      "author": "М. В. Ломоносов",
+      "year": 1766,
+      "kind": "historical historiography",
+      "source": "wikisource",
+      "subpages": true
+    },
+    {
+      "title": "О древнем быте у славян вообще и у русских в особенности (Аксаков)/ДО",
+      "author": "К. С. Аксаков",
+      "year": 1852,
+      "kind": "historical ethnographic interpretation",
+      "source": "wikisource",
+      "subpages": false
+    },
+    {
+      "title": "Народные русские сказки, издал А. Афанасьев. Выпуск первый (Афанасьев)/ДО",
+      "author": "А. Н. Афанасьев",
+      "year": 1855,
+      "kind": "folklore, not literal historic record",
+      "source": "wikisource",
+      "subpages": true
+    }
+  ],
+  "catalog_only": [
+    {
+      "title": "Поэтические воззрения славян на природу",
+      "author": "А. Н. Афанасьев",
+      "years": "1865–1869",
+      "urls": [
+        "https://rusneb.ru/catalog/000199_000009_004734261/",
+        "https://rusneb.ru/catalog/000199_000009_004734267/",
+        "https://rusneb.ru/catalog/000199_000009_004734270/"
+      ],
+      "status": "original editions identified; PDF extraction and rights check pending"
+    },
+    {
+      "title": "Славянская мифология",
+      "author": "Н. И. Костомаров",
+      "year": 1847,
+      "url": "https://ru.wikisource.org/wiki/Славянская_мифология_(Костомаров)",
+      "status": "later edition annotations need separation"
+    },
+    {
+      "title": "Институт славяноведения РАН — библиотека",
+      "url": "https://inslav.ru/resursy?items_per_page=200&title=",
+      "status": "academic comparison source; individual rights apply"
+    }
+  ]
+}
