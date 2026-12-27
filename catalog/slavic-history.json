@@ -1,10 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "subject": "Ancient Rus, pre-Christian Slavic culture, folklore, historiography",
   "reference": {
     "author": "Дмитрий В. Белоусов",
     "site": "https://rus-imperia.ru/",
-    "bibliography": "https://rus-imperia.ru/Plemena_Evrazii.htm",
+    "bibliography": "https://rus-imperia.ru/Plemena_Evrazii.htm#book_web",
     "reported_bibliography_entries": 467,
     "reported_updated": "2023",
     "classification": "modern author interpretation; claims require independent evidence",
@@ -12,7 +12,20 @@
     "related": [
       "https://rus-imperia.ru/Azy_mira_predkov.htm",
       "https://rus-imperia.ru/Lomonosov_contents.htm"
-    ]
+    ],
+    "edition": {
+      "title": "Хозяева великой евразийской Империи (Древняя история славян и русов)",
+      "part2_completed": "2015-05",
+      "isbn": "978-5-906867-75-9",
+      "available_formats": [
+        "doc",
+        "pdf",
+        "fb2"
+      ],
+      "preferred_format": "fb2",
+      "redistribution_status": "unverified",
+      "acquisition_priority": "bibliography and independently licensed original sources"
+    }
   },
   "sources": [
     {
