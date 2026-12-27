@@ -1,0 +1,44 @@
+name: Discover public training datasets
+on:
+  push:
+    paths: ['.github/workflows/dataset-discovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Discover and inventory candidate datasets
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.parse, time
+          from pathlib import Path
+          queries = ['russian','fineweb','culturax','oscar','mc4','wikipedia','wikisource','opensubtitles','oasst','ultrachat','smoltalk','ru-instruct','siberian','openwebmath','proof-pile','the-stack','gutenberg','history','physics','chemistry','biology','engineering','dialogue','multilingual','books','reasoning','code']
+          records = {}
+          failures = []
+          for q in queries:
+              url = 'https://huggingface.co/api/datasets?' + urllib.parse.urlencode({'search':q,'limit':100,'full':'true'})
+              try:
+                  with urllib.request.urlopen(url,timeout=45) as r:
+                      data = json.loads(r.read(32*1024*1024))
+                  for item in data:
+                      key = item['id']
+                      if key not in records:
+                          records[key] = {'id':key,'revision':item.get('sha'),'tags':item.get('tags',[]),'gated':item.get('gated'),'private':item.get('private'),'training_approved':False,'queries':[]}
+                      records[key]['queries'].append(q)
+              except Exception as e:
+                  failures.append({'query':q,'error':str(e)})
+              time.sleep(2)
+          Path('inventory').mkdir()
+          Path('inventory/datasets.json').write_text(json.dumps(list(records.values()),ensure_ascii=False,indent=2))
+          Path('inventory/report.json').write_text(json.dumps({'unique_candidates':len(records),'queries':len(queries),'failures':failures,'downloaded':0,'training_approved':False},indent=2))
+          print('DISCOVERED',len(records),'FAILURES',len(failures))
+          if not records: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dataset-discovery-inventory
+          path: inventory
+          retention-days: 30
