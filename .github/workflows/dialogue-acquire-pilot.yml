@@ -1,0 +1,50 @@
+name: Acquire Russian dialogue pilot
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dialogue-acquire-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: pip install pyarrow
+      - name: Download pinned source shards
+        run: |
+          mkdir -p staging
+          python - <<'PY'
+          import urllib.request, hashlib, json, pathlib
+          import pyarrow.parquet as pq
+          sources=[
+              ('ZeroAgency/ru-tasks-conversation','68470774a68972a1bc5da6262114654941eaeffe','data/train-00000-of-00002.parquet','MIT'),
+              ('d0rj/ru-instruct','ecc30a5f67d1efa754c3f94d2e757f96c7702aad','data/train-00000-of-00004.parquet','Apache-2.0'),
+              ('ZeroAgency/ru-instruct-conversation-v1','b5122d725a21a386c5ff6d6541fea4e6b7664440','data/train-00000-of-00001.parquet','MIT')]
+          records=[]
+          for i,(name,rev,path,license) in enumerate(sources):
+              url=f'https://huggingface.co/datasets/{name}/resolve/{rev}/{path}'
+              target=pathlib.Path(f'staging/source-{i}.parquet')
+              h=hashlib.sha256()
+              size=0
+              try:
+                  with urllib.request.urlopen(url,timeout=90) as r,target.open('wb') as f:
+                      while chunk:=r.read(1024*1024):
+                          size+=len(chunk)
+                          if size>512*1024*1024: raise ValueError('shard exceeds 512 MiB')
+                          h.update(chunk); f.write(chunk)
+                  p=pq.ParquetFile(target)
+                  records.append(dict(source=name,revision=rev,url=url,license_declared=license,file=target.name,bytes=size,sha256=h.hexdigest(),rows=p.metadata.num_rows,columns=p.schema_arrow.names,training_approved=False))
+              except Exception as e:
+                  target.unlink(missing_ok=True)
+                  records.append(dict(source=name,error=str(e),training_approved=False))
+          pathlib.Path('staging/manifest.json').write_text(json.dumps(records,ensure_ascii=False,indent=2))
+          print(json.dumps(records,ensure_ascii=False))
+          assert any('rows' in r for r in records)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dialogue-pinned-pilot
+          path: staging/
+          retention-days: 7
