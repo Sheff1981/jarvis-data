@@ -1,0 +1,37 @@
+name: Publish reviewed corpus
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Reviewed source artifact ID
+        required: true
+      sha256:
+        description: Expected ZIP SHA256
+        required: true
+      review_ref:
+        description: Public redistribution and privacy review record
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify review and archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact_id }}
+          EXPECTED: ${{ inputs.sha256 }}
+          REVIEW: ${{ inputs.review_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$REVIEW" == "reviews/$ARTIFACT.json" ]]
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["redistribution_approved"] is True and d["privacy_approved"] is True and d["sha256"] == sys.argv[2] and d["license"] and d["provenance"]' "$REVIEW" "$EXPECTED"
+          gh api "/repos/Sheff1981/jarvis-core-/actions/artifacts/$ARTIFACT/zip" > "corpus-$ARTIFACT.zip"
+          echo "$EXPECTED  corpus-$ARTIFACT.zip" | sha256sum -c -
+          unzip -tq "corpus-$ARTIFACT.zip"
+          test "$(stat -c%s "corpus-$ARTIFACT.zip")" -lt 2147483648
+          gh release create "corpus-$ARTIFACT" "corpus-$ARTIFACT.zip" "$REVIEW" --title "Reviewed corpus $ARTIFACT" --notes "SHA256: $EXPECTED"
