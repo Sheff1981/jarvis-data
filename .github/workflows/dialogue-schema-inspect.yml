@@ -1,0 +1,60 @@
+name: Inspect acquired dialogue corpus
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dialogue-schema-inspect.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52167834613
+          name: dialogue-pinned-pilot
+          path: staging
+      - run: pip install pyarrow
+      - name: Verify and inspect every row without exposing conversation content
+        run: |
+          python - <<'PY'
+          import json, pathlib, hashlib, collections
+          import pyarrow.parquet as pq
+          root=pathlib.Path('staging')
+          report=[]
+          for m in json.loads((root/'manifest.json').read_text()):
+              if 'file' not in m: continue
+              p=root/m['file']
+              with p.open('rb') as f:
+                  assert hashlib.file_digest(f,'sha256').hexdigest()==m['sha256']
+              pf=pq.ParquetFile(p)
+              col=next(c for c in pf.schema_arrow.names if c in ('conversation','conversations'))
+              shapes=collections.Counter()
+              roles=collections.Counter()
+              rows=0
+              for batch in pf.iter_batches(batch_size=256,columns=[col]):
+                  for v in batch.column(0).to_pylist():
+                      rows+=1
+                      if isinstance(v,str):
+                          try: v=json.loads(v)
+                          except ValueError: shapes['unparsed_string']+=1; continue
+                      if not isinstance(v,list): shapes[type(v).__name__]+=1; continue
+                      shapes['list']+=1
+                      for turn in v:
+                          if isinstance(turn,dict):
+                              shapes['keys:'+','.join(sorted(turn))]+=1
+                              role=turn.get('role',turn.get('from','unknown'))
+                              roles[str(role) if role in ('user','assistant','system','human','gpt','bot','tool','unknown') else 'other']+=1
+              assert rows==m['rows']
+              report.append(dict(source=m['source'],rows=rows,shapes=dict(shapes),roles=dict(roles),training_approved=False))
+          assert sum(x['rows'] for x in report)==502063
+          pathlib.Path('schema-report.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dialogue-schema-report
+          path: schema-report.json
