@@ -1,0 +1,22 @@
+name: Archive access probe
+on:
+  push:
+    paths:
+      - '.github/workflows/archive-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source artifact access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api /repos/Sheff1981/jarvis-core-/actions/artifacts/17923128301 --jq '{id,expired,size_in_bytes,digest}'
+          gh api /repos/Sheff1981/jarvis-core-/actions/artifacts/17923128301/zip > probe.zip
+          echo 'c9f69466e0d1edd45d70ba07bd89e7e6d6222fc223842543a967dd23f32c8b5d  probe.zip' | sha256sum -c -
+          unzip -tq probe.zip
