@@ -1,0 +1,37 @@
+name: Russian dialogue source audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dialogue-source-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Inspect source metadata
+        run: |
+          python - <<'PY'
+          import json, urllib.request, time
+          ids = ['ZeroAgency/ru-big-russian-dataset','d0rj/ru-instruct','ZeroAgency/ru-tasks-conversation','SiberiaSoft/SiberianDataset','ZeroAgency/ru-instruct-conversation-v1']
+          records = []
+          for name in ids:
+              try:
+                  with urllib.request.urlopen('https://huggingface.co/api/datasets/'+name, timeout=30) as r:
+                      data=json.load(r)
+                  records.append(dict(id=name,revision=data.get('sha'),license=data.get('cardData',{}).get('license'),gated=data.get('gated'),files=[s['rfilename'] for s in data.get('siblings',[])],training_approved=False))
+              except Exception as e:
+                  records.append(dict(id=name,error=str(e),training_approved=False))
+              time.sleep(2)
+          with open('dialogue-source-audit.json','w') as f:
+              json.dump(records,f,ensure_ascii=False,indent=2)
+          print(json.dumps(records,ensure_ascii=False))
+          assert any(r.get('revision') for r in records)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dialogue-source-audit
+          path: dialogue-source-audit.json
+          retention-days: 30
