@@ -1,0 +1,81 @@
+name: Preserve verified Russian foundation corpus
+on:
+  push:
+    paths: ['.github/workflows/preserve-foundation-corpus.yml']
+  schedule:
+    - cron: '43 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: preserve-jarvis-data
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Save corpus snapshots in draft releases with SHA256
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate 'repos/Sheff1981/jarvis-core-/actions/workflows/471495073/runs?per_page=100' --jq '.workflow_runs[].id' > run_ids
+          sort -urn run_ids -o run_ids
+          while read -r run; do
+            gh api "repos/Sheff1981/jarvis-core-/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false and .name=="jarvis-foundation-wikipedia-ru-v1") | [.id,.digest] | @tsv' > selected
+            while read -r id digest; do
+              [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+              tag="foundation-wikipedia-ru-v1-$id"
+              if release_id=$(gh release view "$tag" --json databaseId --jq '.databaseId'); then
+                gh api "repos/$GH_REPO/releases/$release_id" > release.json
+                python - "$digest" <<'PY'
+          import hashlib,json,sys
+          r=json.load(open("release.json"))
+          assert r["draft"] is True
+          a={x["name"]:x for x in r["assets"]}
+          source=(sys.argv[1][7:]+"  corpus.zip\n").encode()
+          assert a["SOURCE_SHA256SUMS"]["digest"]=="sha256:"+hashlib.sha256(source).hexdigest()
+          parts=sorted(k for k in a if k.startswith("corpus.zip"))
+          assert parts==["corpus.zip"] or (len(parts)>=2 and parts==[f"corpus.zip.part-{i:03d}" for i in range(len(parts))])
+          checks="".join(a[k]["digest"][7:]+"  "+k+"\n" for k in parts)
+          assert a["SHA256SUMS"]["digest"]=="sha256:"+hashlib.sha256(checks.encode()).hexdigest()
+          PY
+                continue
+              fi
+              mkdir -p assets inspect
+              gh api "/repos/Sheff1981/jarvis-core-/actions/artifacts/$id/zip" > assets/corpus.zip
+              printf '%s  corpus.zip\n' "${digest#sha256:}" > assets/SOURCE_SHA256SUMS
+              (cd assets && sha256sum -c SOURCE_SHA256SUMS)
+              unzip -tq assets/corpus.zip
+              unzip -q assets/corpus.zip -d inspect
+              (cd inspect && sha256sum -c SHA256SUMS)
+              cp inspect/manifest.json assets/dataset-manifest.json
+              rm -r inspect
+              (cd assets
+                if (( $(stat -c%s corpus.zip) >= 2147483648 )); then
+                  split -b 1024M -d -a 3 corpus.zip corpus.zip.part-
+                  rm corpus.zip
+                fi
+                sha256sum corpus.zip* > SHA256SUMS
+              )
+              gh release create "$tag" assets/* --draft --target "$GITHUB_SHA" --title "JARVIS Russian Wikipedia foundation corpus" --notes "Nonpublic backup. Corpus has source article attribution index and immutable dataset revision."
+              release_id=$(gh release view "$tag" --json databaseId --jq '.databaseId')
+              gh api "repos/$GH_REPO/releases/$release_id" > release.json
+              python - <<'PY'
+          import hashlib,json,pathlib
+          r=json.load(open("release.json"))
+          assert r["draft"] is True
+          expected={p.name:p for p in pathlib.Path("assets").iterdir()}
+          assert set(expected)=={x["name"] for x in r["assets"]}
+          for a in r["assets"]:
+              with expected[a["name"]].open("rb") as f:
+                  assert a["digest"]=="sha256:"+hashlib.file_digest(f,"sha256").hexdigest()
+          print("PASS remote SHA256",r["html_url"])
+          PY
+              rm -r assets
+            done < selected
+          done < run_ids
