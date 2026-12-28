@@ -53,6 +53,23 @@ jobs:
               unzip -tq assets/corpus.zip
               unzip -q assets/corpus.zip -d inspect
               (cd inspect && sha256sum -c SHA256SUMS)
+              python - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("inspect")
+          manifest=json.loads((root/"manifest.json").read_text())
+          assert manifest["source"]=="wikimedia/wikipedia"
+          assert manifest["config"]=="20231101.ru"
+          assert manifest["revision"]=="90f4255398cf28a623e5843079bd99bce484e8ba"
+          assert manifest["shards"]==["train-00000-of-00021.parquet"]
+          for name in ("train","validation","test"):
+              record=manifest["splits"][name]
+              assert record["documents"]>0
+              with (root/(name+".jrvtext")).open("rb") as f:
+                  assert hashlib.file_digest(f,"sha256").hexdigest()==record["sha256"]
+          with (root/"articles.jsonl.gz").open("rb") as f:
+              assert hashlib.file_digest(f,"sha256").hexdigest()==manifest["index_sha256"]
+          print("PASS dataset identity and frame hashes", {k:v["documents"] for k,v in manifest["splits"].items()})
+          PY
               cp inspect/manifest.json assets/dataset-manifest.json
               rm -r inspect
               (cd assets
